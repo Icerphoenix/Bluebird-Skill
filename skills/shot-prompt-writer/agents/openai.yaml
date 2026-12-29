@@ -1,0 +1,4 @@
+interface:
+  display_name: "提示词撰写"
+  short_description: "把口述写成可粘贴的镜头词，保留台词原话和动作落点，按反馈局部改稿。"
+  default_prompt: "请用 $shot-prompt-writer 把这段剧情写成一版中文镜头词，保留指定台词，写到动作出点。"

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>接点与运动 · 逐帧对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px;max-width:1160px;background:#10151b;color:#f2f4fa;font:15px/1.55 system-ui,'Microsoft Yahei',sans-serif;font-variant-numeric:tabular-nums}
+header,section,figcaption,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,section,figcaption{justify-content:space-between}
+h1{font-size:24px;margin:0}h2{font-size:16px;margin:14px 0 4px}nav{gap:6px}#tabs{margin:14px 0;max-height:120px;overflow:auto}
+button,select{padding:6px 12px;color:#e8edf3;background:#202933;border:1px solid #3e4b5b;font:inherit;border-radius:6px;cursor:pointer}
+button:hover{border-color:#a6c2dd}.on,#play{color:#102030;background:#e2edfa;font-weight:bold}
+main{display:flex;gap:12px}figure{margin:0;flex:1;min-width:0}figure:only-child{max-width:660px;margin:auto}figcaption{padding-top:6px;font-size:14px}
+img{display:block;width:100%;max-height:39vh;object-fit:contain;background:#080b10;border-radius:6px}figure strong{overflow-wrap:anywhere;color:#ffba78}figure+figure strong{color:#67dfcb}
+article{margin:14px 0;background:#181f29;padding:12px 16px;border:1px solid #313c4b;border-radius:8px}
+svg{width:100%;display:block;cursor:crosshair;overflow:visible}input{margin:0;width:100%;accent-color:#c6ddfd}
+small,footer,li,summary{color:#b6c3d3}li{margin:4px 0;overflow-wrap:anywhere}ul{margin:0;padding-left:20px}output{font-size:18px;font-weight:600}
+footer{font-size:13px;padding:12px 0;border-top:1px solid #33404e;margin-top:16px}summary{cursor:pointer;padding:8px 0}
+@media(max-width:700px){body{padding:14px}main{display:grid}figure:only-child{width:100%}img{max-height:25vh}button,select{font-size:13px;padding:6px}article{padding:8px}svg{min-height:95px}#tabs{max-height:80px}}
+</style>
+<header><h1>接点与运动　逐帧对照</h1><small id="meta"></small></header>
+<nav id="tabs" aria-label="预览窗口"></nav>
+<main id="screens"></main>
+<article><section><nav><select id="metric" aria-label="曲线指标"><option value="dx">横移 · 右为正</option><option value="dy">纵移 · 下为正</option><option value="speed">平移速率</option><option value="mad">相邻帧平均差</option><option value="confidence">追踪置信度</option></select>
+<select id="roi" aria-label="观察区域"><option value="">全画面</option></select></nav><small id="unit"></small></section>
+<svg id="chart" viewBox="0 0 1000 136" aria-label="逐帧曲线"></svg><input id="slider" type="range" aria-label="选择预览帧"></article>
+<section><nav><button id="prev">← 前一帧</button><button id="play">循环播放</button><button id="next">后一帧 →</button><button id="home">回到标记</button><select id="rate" aria-label="播放倍率"><option value="0.25">¼ 倍</option><option value="0.5">½ 倍</option><option value="1" selected>原速</option></select></nav><output id="clock"></output></section>
+<h2 id="summary"></h2><ul id="events"></ul><details id="more"><summary>声音与时间线提示</summary><ul id="audio"></ul></details>
+<footer>帧号从 0 开始，时间相对首帧。方向和位移以编码画面为准。比较时按相同帧号对齐，剪辑时长或内容不同会影响对照。<br>自动提示用于定位疑点，低纹理、运动模糊和遮挡会影响估计。曲线缺口表示没有可用数值。离线缩略图无声，建议回到原片确认动作与气口。</footer>
+<script type="application/json" id="data">%%DATA%%</script>
+<script>
+const $=id=>document.getElementById(id), d=JSON.parse($('data').textContent);
+const labels=['A','B'], colors=['#ffba78','#67dfcb'];
+const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.appendChild(el);return el};
+let win,n,timer,X,Y;
+const sample=(i,k)=>d.files[i].samples[k];
+for(const spec of d.files[0].regions){
+ if(d.files.every(f=>f.regions.includes(spec)))add($('roi'),'option',spec).value=spec.split('=')[0];
+}
+$('roi').hidden=$('roi').length===1;
+function value(s){
+ const r=$('roi').value,m=$('metric').value,p=r?s.regions?.[r]:s;
+ if(!p)return null;
+ if(m!=='speed')return p[m];
+ return Number.isFinite(p.dx)&&Number.isFinite(p.dy)&&s.dt>0?Math.hypot(p.dx,p.dy)/s.dt:null;
+}
+const units=()=>({dx:'像素/帧',dy:'像素/帧',speed:'像素/秒',mad:'灰度级',confidence:'0 – 1'})[$('metric').value];
+$('meta').textContent=d.width+' × '+d.height+'　/　'+d.fps+' fps　/　'+d.windows.length+' 个窗口';
+const screens=d.files.map((f,i)=>{
+ const fig=add($('screens'),'figure'),img=add(fig,'img'),caption=add(fig,'figcaption');
+ img.alt=f.name;add(caption,'strong',labels[i]+'　'+f.name);
+ for(const note of f.audio)add($('audio'),'li',labels[i]+' · '+note);
+ return {img,val:add(caption,'span')};
+});
+$('more').hidden=!$('audio').childElementCount;
+function graph(){
+ const curves=d.files.map(file=>Array.from({length:win.hi-win.lo},(_,i)=>value(file.samples[i+win.lo])));
+ const nums=curves.flat().filter(Number.isFinite),low=Math.min(...nums,0),high=Math.max(...nums,0);
+ X=k=>48+940*(k-win.lo)/Math.max(1,win.hi-win.lo-1);
+ Y=v=>118-100*(v-low)/(high-low||1);
+ let svg='';
+ for(const h of new Set([low,0,high])){
+  svg+='<path d="M48 '+Y(h)+' H988" stroke="#465565" stroke-dasharray="4 4"/><text fill="#bfcede" x="1" y="'+(Y(h)+4)+'" font-size="13">'+(+h.toFixed(2))+'</text>';
+ }
+ for(const [i,points] of curves.entries()){
+  let path='',start=true;
+  for(const [j,v] of points.entries()){
+   if(!Number.isFinite(v)){start=true;continue}
+   path+=(start?'M':'L')+X(j+win.lo)+' '+Y(v);start=false;
+  }
+  svg+='<path d="'+path+'" stroke="'+colors[i]+'" stroke-width="3" fill="none"/>';
+ }
+ $('chart').innerHTML=svg+'<path d="M'+X(win.frame)+' 7V126" stroke="#ccc" stroke-dasharray="4 4"/><g id="pointer"></g>';
+ $('unit').textContent=units()+'　·　虚线标记第 '+win.frame+' 帧';draw();
+}
+function draw(){
+ let mark='<path d="M'+X(n)+' 4V128" stroke="#fff" opacity=".8"/>';
+ screens.forEach(({img,val},i)=>{
+  const f=sample(i,n),v=value(f);img.src='data:image/jpeg;base64,'+f.image;
+  val.textContent=Number.isFinite(v)?v.toFixed(2)+' '+units():'无数据';
+  if(Number.isFinite(v))mark+='<circle cx="'+X(n)+'" cy="'+Y(v)+'" r="5" fill="'+colors[i]+'" stroke="white"/>';
+ });
+ $('pointer').innerHTML=mark;$('clock').textContent=sample(0,n).t.toFixed(3)+' 秒　·　帧 '+n;$('slider').value=n;
+}
+function stop(){clearTimeout(timer);timer=null;$('play').textContent='循环播放'}
+function move(k){stop();n=Math.max(win.lo,Math.min(k,win.hi-1));draw()}
+function select(i){
+ stop();win=d.windows[i];n=win.frame;
+ [...$('tabs').children].forEach((btn,j)=>btn.classList.toggle('on',j===i));
+ $('slider').min=win.lo;$('slider').max=win.hi-1;
+ $('events').replaceChildren();$('summary').textContent='帧 '+win.lo+' – '+(win.hi-1)+'　·　'+(win.hits.length?win.hits.length+' 条提示':'此窗口未记录自动提示');
+ for(const hit of win.hits){
+  const row=add($('events'),'li');
+  add(row,'button','帧 '+hit.frame).onclick=()=>move(hit.frame);
+  row.append('　'+hit.label+'　'+hit.detail);
+ }
+ graph();
+}
+d.windows.forEach((w,i)=>{add($('tabs'),'button',sample(0,w.frame).t.toFixed(3)+' s　'+w.label).onclick=()=>select(i)});
+function loop(){
+ draw();const dt=n+1<win.hi?sample(0,n+1).t-sample(0,n).t:1/d.fps;
+ timer=setTimeout(()=>{n=n+1<win.hi?n+1:win.lo;loop()},Math.max(5,1000*dt/Number($('rate').value)));
+}
+$('play').onclick=()=>{if(timer)return stop();$('play').textContent='暂停';n=win.lo;loop()};
+$('prev').onclick=()=>move(n-1);$('next').onclick=()=>move(n+1);$('home').onclick=()=>move(win.frame);
+$('slider').oninput=e=>move(Number(e.target.value));$('metric').onchange=$('roi').onchange=graph;
+$('chart').onclick=e=>{const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform($('chart').getScreenCTM().inverse());move(win.lo+Math.round((pt.x-48)*(win.hi-win.lo-1)/940))};
+window.onkeydown=e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(n+(e.key==='ArrowLeft'?-1:1))}};
+select(0);
+</script></html>

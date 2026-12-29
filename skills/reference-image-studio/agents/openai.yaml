@@ -1,0 +1,4 @@
+interface:
+  display_name: "参考图生成"
+  short_description: "先定底图、图序和要改的区域，再按需生成参考图，核对透视、遮挡与可读性。"
+  default_prompt: "请用 $reference-image-studio 为这个镜头确定要补的参考图，列明图序、写制图词，先给方案。"
