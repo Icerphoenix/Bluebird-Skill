@@ -1,0 +1,4 @@
+interface:
+  display_name: "画面局部修复"
+  short_description: "为图片和视频移除多余物体、替换道具或补回局部细节，检查边缘与遮挡"
+  default_prompt: "请用 $shot-local-repair 修复这处画面，只改指定物体和它影响的区域，保留原素材及其他内容。"
