@@ -29,12 +29,12 @@ def compare(left, right, current):
     extra = int(((c > 0) & (cv.dilate(a | b, kernel) == 0)).sum())
     flags = []
     metrics = dict(reference_edges=ref, stable_edges=n, current_edges=total,
-                   new_edges=extra, cues=flags)
-    if ref >= 20 and total > 1.35*ref:
-        flags.append("边缘增多，查双影")
-    if n < max(20, .45*ref):
+                   new_edges=extra, comparable=n >= max(20, .45*ref), cues=flags)
+    if not metrics["comparable"]:
         flags.append("共同轮廓不足，人工对照")
         return metrics
+    if ref >= 20 and total > 1.35*ref:
+        flags.append("边缘增多，查双影")
     lost = int((stable & (cv.dilate(c, kernel) == 0)).sum())
     strength = np.minimum(ga, cv.dilate(gb, kernel))[stable]
     ratio = float(np.median(cv.dilate(gc, kernel)[stable]/np.maximum(strength, 1)))
@@ -90,16 +90,24 @@ def inspect(args):
             yield from repeat((left, right), end-start-1)
 
     rows = []
+    # A featureless box should not mask useful signals from other regions.
+    review_by_region = {k: dict(candidate_frames=[], insufficient_frames=[]) for k in boxes}
     shift = int(args.between)
     with closing(read(after, [(start+shift, end-shift+1)])) as frames, closing(controls()) as refs:
         for i, (f, (a, b)) in enumerate(zip(frames, refs, strict=True), start+shift):
             regions = {k: compare(a[k], b[k], f[k]) for k in boxes}
+            for name, result in regions.items():
+                if not result["comparable"]:
+                    review_by_region[name]["insufficient_frames"].append(i)
+                elif result["cues"]:
+                    review_by_region[name]["candidate_frames"].append(i)
             rows.append(dict(frame=i, time=after["pts"][i], regions=regions))
     return dict(kind="warp", edit=Path(after["path"]).name, frames=[start,end], regions=args.roi,
                 before=Path(before["path"]).name if args.before else None,
                 before_start=lo if args.before else None, between=args.between,
+                review_by_region=review_by_region,
                 review_frames=[r["frame"] for r in rows if any(v["cues"] for v in r["regions"].values())],
-                rows=rows, note="仅为轮廓变化线索。核对原始动作、对齐、遮挡和正常运动模糊。")
+                rows=rows, note="复核清单包含疑点及依据不足的帧，按区域分开查看。固定框不跟随物体，需核对原始动作和遮挡。")
 
 
 if __name__ == "__main__":
