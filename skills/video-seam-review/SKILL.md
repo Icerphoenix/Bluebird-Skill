@@ -29,7 +29,7 @@ description: 处理视频拼接、插镜和转场的接缝。用于首尾帧没�
 
 允许数值检查且有配套脚本时，按 [接点检查流程与命令](references/seam-review.md) 选步骤。缺工具时手工逐帧核对。只拿到成片时先定位可见问题，获得对应源片后再判源帧。
 
-- 选接点用 `find_overlap.py`，回查旧版用 `find_bridge.py`。运动用 `analyze_motion.py`，疑似回跳用 `trace_source.py`，光流副作用用 `check_warp.py`。
+- 选接点用 `find_overlap.py`，回查旧版用 `find_bridge.py`。运动用 `analyze_motion.py`，疑似回跳用 `trace_source.py`，光流和局部形变用 `check_warp.py --tracking auto`。检查固定画面位置时用 `fixed`，跟丢时换参照复核。
 - 允许检查完整短片时，用 `scan_anomalies.py` 标全接点并扫片，用 `build_report.py` 离线逐帧对照。复看指定位置、疑点、片头片尾及接点外相邻帧。片段检查注明范围。
 - 核对最终导出的动作、原声、字幕、总时长、帧率和音轨。即使接点画面相同或脚本没有提示，也要跨接点看动作方向、速度和重复帧。诊断先给影响最大的一处、时间、帧号和最小改法。实修先给所需文件或分镜，说明保留项和取舍。
 

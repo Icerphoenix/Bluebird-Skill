@@ -64,19 +64,21 @@ python -B "$r/trace_source.py" source.mp4 edit.mp4 --source-frame 132 --frame 35
 ```
 
 - 第一、二行的半径为秒，分析窗最好覆盖前后正常运动。`--cut` 和 `--cut-time` 仅标记位置，可重复。每行 `rows` 记录从上一帧到该帧的变化，窗口第一帧没有上一步。横向右、纵向下为正。`dx/dy` 是按原编码尺寸折算的中心位移估计，低置信时退到特征点中位数。`speed` 以像素/秒计。`rotation_deg`、`zoom_pct` 是拟合估计，低置信时跳过解读。运动方向指画面纹理移动，不能直接当作摄影机方向。
-- `--roi 名称=x,y,宽,高` 可重复。用编码画幅左上角为原点，缩放后区域短边至少 20 像素。框固定在画面上，分开框主体和稳定背景，出框就换窗。细小手指和画面边缘回到原分辨率复核。遮挡或低纹理导致缺值时不能按静止处理。
+- `--roi 名称=x,y,宽,高` 可重复。用编码画幅左上角为原点，缩放后区域短边至少 20 像素。这里的框固定在画面上，分开框主体和稳定背景。要随物体查形变，用下方的 `check_warp.py`。细小手指和画面边缘回到原分辨率复核。遮挡或低纹理导致缺值时不能按静止处理。
 - 第三行两处中心分别是源片大致帧与成片疑点帧。半径和额外搜索余量都为帧，合计最多 119。逐帧独立取近似匹配，保留逆序证据。看 `rows` 中的 `source_frame`、`flags` 和 `cues`。模糊匹配、搜索边缘和重复纹理先扩大范围或人工对照。只有确认同一动作、同速播放后，才将倒退、重复或跨步当作剪辑问题。异帧率对照用实际时间。
 
 ### 做过光流、补帧或局部变形时，查修复区域
 
 ```powershell
-python -B "$r/check_warp.py" edit.mp4 --before before.mp4 --frames 90 108 --roi "hand=400,130,220,180" --output warp.json
-python -B "$r/check_warp.py" edit.mp4 --between --frames 100 105 --roi "edge=80,20,160,300" --output middle.json
+python -B "$r/check_warp.py" edit.mp4 --before before.mp4 --frames 90 108 --roi "hand=400,130,220,180" --tracking auto --output warp.json
+python -B "$r/check_warp.py" edit.mp4 --between --frames 100 115 --roi "edge=240,140,120,180" --anchor "edge=110,60,370,350" --tracking follow --output middle.json
 ```
 
-- 优先对照关闭效果的同一动作，尺寸、方向、帧时与内容须对齐。起点不同可用 `--before-start` 指定对应首帧。只有成片且两端轮廓稳定时，用 `--between` 以首尾两张干净帧为参照，只查中间帧。
-- 帧窗含两端，最多 240 帧。`--roi` 可重复，按原编码尺寸分框。先看 `review_by_region`。每个区域分别列出有可比轮廓的疑点帧 `candidate_frames` 和共同轮廓不足的帧 `insufficient_frames`。`review_frames` 是两类的并集。逐帧原因见 `rows[].regions` 中的 `cues`。
-- 轮廓可比也可能跟错对象。目标移出固定框、回焦或整段缺少共同轮廓时，标记帧数无法说明哪版更好。换短窗口重新取框，或回到未稳像全幅，跟随未参与修补的特征，看修补区不同位置的相对运动与遮挡。缺少可比依据的段落单独说明。
+- 优先对照关闭效果的同一动作，尺寸、方向、帧时与内容须对齐。起点不同可用 `--before-start` 指定对应首帧。跟踪时从未修版估计运动，两版用同一套坐标取样。只有成片且首尾同一部位都清楚时，用 `--between` 以首尾为参照检查中间帧。尾帧跟丢时缩短窗口。
+- 帧窗含两端，最多 240 帧。按窗内第一帧的原编码坐标设置 `--roi`，可分框。一般用 `--tracking auto`，各框按四角位移独立选择固定或跟随。明确要跟随时用 `follow`，检查画面固定位置用 `fixed`。旧命令省略参数仍用固定框。
+- 跟随时用邻近特征估计平移、旋转、缩放和倾斜。`--between` 默认从框外取点。主体相对背景移动时，用同名 `--anchor` 选同一物体、同一平面上的清晰纹理，例如包装文字旁的印花。指定参照时剔除各检测框及其邻近范围，留够周边纹理。大幅转面或跨越不同深度时分段重选。
+- 先看 `review_by_region`。每个区域分别列出有可比轮廓的疑点帧 `candidate_frames` 和跟踪、轮廓依据不足的帧 `insufficient_frames`。`review_frames` 是两类的并集。逐帧原因见 `rows[].regions` 中的 `cues`。
+- 跟踪时逐区看 `tracking` 下的 `mode`、原画四角 `corners` 和 `state`。首尾参照另见 `tracking_endpoints`。跟丢 `lost` 或框出界 `outside` 时暂停比较，重新定位 `reacquired` 后核实对象。参照匹配分 `confidence` 无法说明目标是否清晰。回到未稳像全幅，用另一处独立特征复核运动和遮挡。避免按标记帧数给版本排名。
 - 将疑点帧号交给第 4 步的 `--frame`，用对应视频的扫描或运动报告定位。原速看全幅，再逐帧核对双影、弯曲或拉伸，排除正常运动模糊。确认由效果引入时，先撤掉问题帧上的效果，优先换用完整原帧或旧版。
 
 ## 3 查整片与两个边界

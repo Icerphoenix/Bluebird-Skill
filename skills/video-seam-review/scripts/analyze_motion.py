@@ -6,9 +6,9 @@ import sys
 from media import probe, decode, emit, np, cv
 
 
-def vectors(a, b):
+def vectors(a, b, mask=None):
     """LK flow with round-trip rejection. Distinguish low evidence from stillness."""
-    p = cv.goodFeaturesToTrack(a, 360, .003, 7, blockSize=5)
+    p = cv.goodFeaturesToTrack(a, 360, .003, 7, mask=mask, blockSize=5)
     if p is None or len(p) < 6:
         return None
     opt = dict(winSize=(23,23), maxLevel=3)
