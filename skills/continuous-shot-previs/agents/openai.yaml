@@ -1,0 +1,4 @@
+interface:
+  display_name: "连续镜头白模预演"
+  short_description: "在同一三维场景中排演走位与运镜，检查遮挡、通行和手部触点"
+  default_prompt: "用 $continuous-shot-previs 把这段动作做成可修改的连续白模预演，附主镜头和关键帧检查结果。"
