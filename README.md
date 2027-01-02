@@ -12,15 +12,15 @@
 
 **怎么选**　拼起来才顿一下，先查接缝。单看一段就多了一只手，直接做局部修复。如果切镜后手里的东西消失了，先看切点是否跳过了交接，再修保留画面里仍然缺失的部分。
 
-## 一键安装到 Codex
+## 一键安装
 
-安装好 [Node.js](https://nodejs.org/) 和 Git 后，在终端运行以下命令，即可为当前用户的所有 Codex 项目安装这五个 Skill。
+安装好 [Node.js](https://nodejs.org/) 和 Git 后，在终端运行以下命令。
 
 ```sh
-npx skills add Icerphoenix/Bluebird-Skill --skill "*" -g -a codex -y
+npx skills add Icerphoenix/Bluebird-Skill -g
 ```
 
-`-y` 会跳过安装确认。安装后，在 Codex 新对话中输入 `$` 查看技能。已通过这条命令安装的用户可以跳过下面的克隆步骤。
+按提示选择需要的技能和客户端。`-g` 表示安装到当前用户的全局目录，方便在多个项目中使用。安装完成后可跳过下面的克隆步骤。
 
 ## 用 Git 克隆
 
